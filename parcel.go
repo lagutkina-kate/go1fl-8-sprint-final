@@ -83,33 +83,42 @@ func (s ParcelStore) SetStatus(number int, status string) error {
 func (s ParcelStore) SetAddress(number int, address string) error {
 	// реализуйте обновление адреса в таблице parcel
 	// менять адрес можно только если значение статуса registered
-	var currentStatus string
-	err := s.db.QueryRow("SELECT status FROM parcel WHERE number = ?", number).Scan(&currentStatus)
+	result, err := s.db.Exec(`UPDATE parcel SET address = ? WHERE number = ? AND status = 'registered'`,
+		address, number)
+
 	if err != nil {
 		return err
 	}
 
-	if currentStatus != "registered" {
-		return errors.New("cann't change address")
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return err
 	}
 
-	_, err = s.db.Exec("UPDATE parcel SET address = ? WHERE number = ?", address, number)
-	return err
+	if rowsAffected == 0 {
+		return errors.New("cannot change address: parcel not found or not in registered status")
+	}
+
+	return nil
 }
 
 func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
 	// удалять строку можно только если значение статуса registered
-	var currentStatus string
-	err := s.db.QueryRow("SELECT status FROM parcel WHERE number = ?", number).Scan(&currentStatus)
+	
+	result, err := s.db.Exec(`DELETE FROM parcel WHERE status = "registered" AND number = ?`, number)
+	if err != nil{
+		return err
+	}
+
+	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return err
 	}
-	
-	if currentStatus != "registered" {
-		return errors.New("cann't delete")
+
+	if rowsAffected == 0 {
+		return errors.New("cannot delete the parcel, status isn't registered")
 	}
 	
-	_, err = s.db.Exec("DELETE FROM parcel WHERE number = ?", number)
-	return err
+	return nil
 }
